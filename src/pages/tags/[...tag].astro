@@ -1,0 +1,291 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+// 生成静态路径
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  const allTags = new Set();
+  
+  posts.forEach(post => {
+    post.data.tags.forEach(tag => allTags.add(tag));
+  });
+  
+  return Array.from(allTags).map(tag => ({
+    params: { tag },
+    props: { tag }
+  }));
+}
+
+// 接收props
+const { tag } = Astro.params;
+
+// 获取该标签下的所有文章
+const allPosts = await getCollection('blog', ({ data }) => 
+  !data.draft && data.tags.includes(tag)
+);
+
+const posts = allPosts.sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+// 获取所有标签用于导航
+const allTagPosts = await getCollection('blog');
+const tagList = new Set();
+allTagPosts.forEach(post => {
+  post.data.tags.forEach(t => tagList.add(t));
+});
+
+// 获取热门标签（按使用频率排序）
+const tagStats = {};
+allTagPosts.forEach(post => {
+  post.data.tags.forEach(t => {
+    if (!tagStats[t]) tagStats[t] = 0;
+    tagStats[t]++;
+  });
+});
+
+const popularTags = Object.entries(tagStats)
+  .sort(([, a], [, b]) => b - a)
+  .slice(0, 10)
+  .map(([t]) => t);
+---
+
+<Layout title={`${tag} - 标签`} description={`浏览包含 ${tag} 标签的所有文章`}>
+  <div class="page-header">
+    <h1># {tag}</h1>
+    <p class="page-description">
+      包含该标签的文章共有 {posts.length} 篇
+    </p>
+  </div>
+
+  <div class="tag-navigation">
+    <div class="popular-tags">
+      <span>热门标签：</span>
+      <div class="tag-list">
+        {popularTags.map(t => (
+          t !== tag ? (
+            <a href={`/tags/${t}/`} class="tag-item">{t}</a>
+          ) : (
+            <span class="tag-item active">{t}</span>
+          )
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <div class="posts-list">
+    {posts.map(post => (
+      <article class="post-item">
+        <a href={`/blog/${post.slug}/`} class="post-link">
+          <div class="post-content">
+            <h2 class="post-title">{post.data.title}</h2>
+            <p class="post-description">{post.data.description}</p>
+            <div class="post-meta">
+              <span class="post-date">{post.data.pubDate.toLocaleDateString('zh-CN')}</span>
+              <span class="post-author">作者：{post.data.author}</span>
+              <span class="post-category">分类：{post.data.category}</span>
+            </div>
+            <div class="post-tags">
+              {post.data.tags.map(t => (
+                t === tag ? (
+                  <span class="tag active">{t}</span>
+                ) : (
+                  <a href={`/tags/${t}/`} class="tag">{t}</a>
+                )
+              ))}
+            </div>
+          </div>
+        </a>
+      </article>
+    ))}
+  </div>
+
+  {posts.length === 0 && (
+    <div class="empty-state">
+      <h3>暂无文章</h3>
+      <p>该标签下暂时没有发布任何文章。</p>
+      <a href="/tags/" class="back-tags">返回标签页</a>
+    </div>
+  )}
+
+  <style>
+    .page-header {
+      text-align: center;
+      margin-bottom: 3rem;
+      padding: 2rem 0;
+    }
+
+    .page-header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text-color);
+    }
+
+    .page-description {
+      font-size: 1.1rem;
+      color: var(--text-light);
+    }
+
+    .tag-navigation {
+      margin-bottom: 2rem;
+    }
+
+    .popular-tags {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-radius: var(--radius);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .tag-item {
+      background: var(--bg-color);
+      color: var(--text-color);
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      text-decoration: none;
+      font-size: 0.875rem;
+      border: 1px solid var(--border-color);
+      transition: all 0.2s;
+    }
+
+    .tag-item:hover {
+      background: var(--primary-color);
+      color: white;
+      border-color: var(--primary-color);
+    }
+
+    .tag-item.active {
+      background: var(--primary-color);
+      color: white;
+      border-color: var(--primary-color);
+    }
+
+    .posts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    .post-item {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .post-item:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+
+    .post-link {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      padding: 2rem;
+    }
+
+    .post-title {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      color: var(--text-color);
+      line-height: 1.3;
+    }
+
+    .post-description {
+      color: var(--text-light);
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+
+    .post-meta {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+      color: var(--text-light);
+    }
+
+    .post-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .post-tags .tag {
+      background: var(--bg-secondary);
+      color: var(--text-light);
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .post-tags .tag:hover {
+      background: var(--primary-color);
+      color: white;
+    }
+
+    .post-tags .tag.active {
+      background: var(--primary-color);
+      color: white;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--text-light);
+    }
+
+    .empty-state h3 {
+      margin-bottom: 1rem;
+      color: var(--text-color);
+    }
+
+    .back-tags {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .back-tags:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      .page-header h1 {
+        font-size: 2rem;
+      }
+
+      .popular-tags {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+      }
+
+      .post-link {
+        padding: 1.5rem;
+      }
+
+      .post-title {
+        font-size: 1.25rem;
+      }
+
+      .post-meta {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+    }
+  </style>
+</Layout>

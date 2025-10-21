@@ -1,0 +1,203 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+// 生成静态路径
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post },
+  }));
+}
+
+// 接收props
+const { post } = Astro.props;
+const { Content } = await post.render();
+
+// 获取相关文章（同一分类）
+const allPosts = await getCollection('blog', ({ data }) => {
+  return !data.draft && data.slug !== post.slug;
+});
+
+const relatedPosts = allPosts
+  .filter(p => p.data.category === post.data.category)
+  .slice(0, 3);
+---
+
+<Layout title={post.data.title} description={post.data.description}>
+  <article class="article">
+    <header class="article-header">
+      <h1 class="article-title">{post.data.title}</h1>
+      <div class="article-meta">
+        <span>作者：{post.data.author}</span>
+        <span>发布日期：{post.data.pubDate.toLocaleDateString('zh-CN')}</span>
+        {post.data.updatedDate && (
+          <span>更新日期：{post.data.updatedDate.toLocaleDateString('zh-CN')}</span>
+        )}
+        <span>分类：{post.data.category}</span>
+      </div>
+      
+      {post.data.tags.length > 0 && (
+        <div class="tags">
+          {post.data.tags.map(tag => (
+            <a href={`/tags/${tag}/`} class="tag">{tag}</a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <div class="article-content">
+      <Content />
+    </div>
+
+    <footer class="article-footer">
+      <div class="article-navigation">
+        <a href="/" class="back-link">← 返回首页</a>
+        <a href="/categories" class="category-link">查看所有分类 →</a>
+      </div>
+    </footer>
+  </article>
+
+  {relatedPosts.length > 0 && (
+    <section class="related-posts">
+      <h2>相关文章</h2>
+      <div class="article-grid">
+        {relatedPosts.map((relatedPost) => (
+          <a href={`/blog/${relatedPost.slug}/`} class="article-card">
+            <div class="article-meta">
+              <span>{relatedPost.data.pubDate.toLocaleDateString('zh-CN')}</span>
+              <span>{relatedPost.data.category}</span>
+            </div>
+            <h3>{relatedPost.data.title}</h3>
+            <p class="article-description">{relatedPost.data.description}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <style>
+    .article {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .article-header {
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 2rem;
+      margin-bottom: 3rem;
+    }
+
+    .article-title {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      line-height: 1.2;
+      color: var(--text-color);
+    }
+
+    .article-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      color: var(--text-light);
+    }
+
+    .article-content {
+      line-height: 1.8;
+      font-size: 1.1rem;
+    }
+
+    .article-content h1 {
+      font-size: 2rem;
+      margin: 2.5rem 0 1.5rem 0;
+      color: var(--text-color);
+    }
+
+    .article-content h2 {
+      font-size: 1.75rem;
+      margin: 2rem 0 1.25rem 0;
+      color: var(--text-color);
+    }
+
+    .article-content h3 {
+      font-size: 1.5rem;
+      margin: 1.75rem 0 1rem 0;
+      color: var(--text-color);
+    }
+
+    .article-content p {
+      margin-bottom: 1.5rem;
+    }
+
+    .article-content blockquote {
+      border-left: 4px solid var(--primary-color);
+      padding-left: 1rem;
+      margin: 1.5rem 0;
+      font-style: italic;
+      color: var(--text-light);
+    }
+
+    .article-content ul, .article-content ol {
+      margin: 1rem 0;
+      padding-left: 2rem;
+    }
+
+    .article-content li {
+      margin-bottom: 0.5rem;
+    }
+
+    .article-footer {
+      border-top: 1px solid var(--border-color);
+      padding-top: 2rem;
+      margin-top: 3rem;
+    }
+
+    .article-navigation {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .back-link, .category-link {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .back-link:hover, .category-link:hover {
+      text-decoration: underline;
+    }
+
+    .related-posts {
+      margin-top: 4rem;
+      padding-top: 3rem;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .related-posts h2 {
+      font-size: 1.75rem;
+      margin-bottom: 2rem;
+      color: var(--text-color);
+    }
+
+    @media (max-width: 768px) {
+      .article-title {
+        font-size: 2rem;
+      }
+
+      .article-meta {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .article-navigation {
+        flex-direction: column;
+        gap: 1rem;
+        text-align: center;
+      }
+    }
+  </style>
+</Layout>

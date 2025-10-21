@@ -1,0 +1,162 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+// 获取所有博客文章，按发布日期排序
+const allPosts = await getCollection('blog', ({ data }) => {
+  return !data.draft; // 排除草稿文章
+});
+
+const posts = allPosts.sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+// 获取特色文章
+const featuredPosts = posts.filter(post => post.data.featured);
+---
+
+<Layout title="首页" description="一个基于Astro构建的个人博客">  
+  <!-- Three.js混沌星空粒子背景 -->
+  <div id="threeContainer" class="three-container"></div>
+
+  <script>
+    // 使用Three.js粒子效果SDK
+    document.addEventListener('DOMContentLoaded', async function() {
+      const container = document.getElementById('threeContainer');
+      
+      // 动态导入SDK
+      const { createShaderParticleSystem, presets } = await import('../lib/particle-sdk');
+      
+      // 使用SDK创建Shader粒子系统，使用发光粒子预设
+      const particleSystem = await createShaderParticleSystem(
+        container, 
+        presets.chaos,
+        { shaderPreset: 'glowingParticle' }
+      );
+      
+      // 可以动态更新配置（示例）
+      // setTimeout(() => {
+      //   particleSystem.updateConfig({
+      //     particleCount: 800,
+      //     particleOpacity: 0.9
+      //   });
+      // }, 5000);
+    });
+  </script>
+
+  <div class="hero">
+    <h1 style="color: azure;">欢迎来到我的博客</h1>
+    <p class="hero-description">
+      这里分享技术教程、开发经验和生活感悟
+    </p>
+  </div>
+
+  {featuredPosts.length > 0 && (
+    <section class="featured-section">
+      <h2>精选文章</h2>
+      <div class="article-grid">
+        {featuredPosts.map((post) => (
+          <a href={`/blog/${post.slug}/`} class="article-card featured-card">
+            <div class="article-meta">
+              <span>{post.data.pubDate.toLocaleDateString('zh-CN')}</span>
+              <span>{post.data.category}</span>
+            </div>
+            <h3>{post.data.title}</h3>
+            <p class="article-description">{post.data.description}</p>
+            {post.data.tags.length > 0 && (
+              <div class="tags">
+                {post.data.tags.slice(0, 3).map(tag => (
+                  <span class="tag">{tag}</span>
+                ))}
+              </div>
+            )}
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <section class="all-posts-section">
+    <h2>所有文章</h2>
+    <div class="article-grid">
+      {posts.map((post) => (
+        <a href={`/blog/${post.slug}/`} class="article-card">
+          <div class="article-meta">
+            <span>{post.data.pubDate.toLocaleDateString('zh-CN')}</span>
+            <span>{post.data.category}</span>
+          </div>
+          <h3>{post.data.title}</h3>
+          <p class="article-description">{post.data.description}</p>
+          {post.data.tags.length > 0 && (
+            <div class="tags">
+              {post.data.tags.slice(0, 3).map(tag => (
+                <span class="tag">{tag}</span>
+              ))}
+            </div>
+          )}
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <style>
+    .three-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      background: linear-gradient(135deg, #000011 0%, #000033 50%, #000055 100%);
+    }
+
+    .hero {
+      text-align: center;
+      padding: 4rem 0;
+      margin-bottom: 3rem;
+    }
+
+    .hero h1 {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      color: var(--text-color);
+    }
+
+    .hero-description {
+      font-size: 1.25rem;
+      color: var(--text-light);
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .featured-section {
+      margin-bottom: 4rem;
+    }
+
+    .featured-section h2 {
+      font-size: 2rem;
+      margin-bottom: 2rem;
+      color: var(--text-color);
+    }
+
+    .featured-card {
+      border-left: 4px solid var(--primary-color);
+    }
+
+    .all-posts-section h2 {
+      font-size: 2rem;
+      margin-bottom: 2rem;
+      color: var(--text-color);
+    }
+
+    @media (max-width: 768px) {
+      .hero h1 {
+        font-size: 2rem;
+      }
+
+      .hero-description {
+        font-size: 1rem;
+      }
+    }
+  </style>
+</Layout>

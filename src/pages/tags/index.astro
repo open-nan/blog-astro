@@ -1,0 +1,264 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+// 获取所有文章并统计标签
+const allPosts = await getCollection('blog', ({ data }) => !data.draft);
+
+const tagStats = {};
+allPosts.forEach(post => {
+  post.data.tags.forEach(tag => {
+    if (!tagStats[tag]) {
+      tagStats[tag] = [];
+    }
+    tagStats[tag].push(post);
+  });
+});
+
+// 按标签使用频率排序
+const sortedTags = Object.entries(tagStats)
+  .sort(([, a], [, b]) => b.length - a.length)
+  .map(([tag, posts]) => ({
+    name: tag,
+    count: posts.length,
+    posts: posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  }));
+
+// 计算标签云的大小范围
+const counts = sortedTags.map(tag => tag.count);
+const minCount = Math.min(...counts);
+const maxCount = Math.max(...counts);
+
+// 计算字体大小（基于使用频率）
+const getFontSize = (count) => {
+  const minSize = 0.875; // 0.875rem
+  const maxSize = 1.5;   // 1.5rem
+  const range = maxCount - minCount;
+  
+  if (range === 0) return (minSize + maxSize) / 2;
+  
+  return minSize + ((count - minCount) / range) * (maxSize - minSize);
+};
+---
+
+<Layout title="文章标签" description="按标签浏览所有博客文章">
+  <div class="page-header">
+    <h1>文章标签</h1>
+    <p class="page-description">
+      按标签浏览所有文章，共 {allPosts.length} 篇文章，{sortedTags.length} 个标签
+    </p>
+  </div>
+
+  <div class="tag-cloud">
+    {sortedTags.map(tag => (
+      <a 
+        href={`/tags/${tag.name}/`} 
+        class="tag-cloud-item"
+        style={`font-size: ${getFontSize(tag.count)}rem`}
+        title={`${tag.count} 篇文章`}
+      >
+        {tag.name}
+        <span class="tag-count">({tag.count})</span>
+      </a>
+    ))}
+  </div>
+
+  <div class="tags-grid">
+    {sortedTags.map(tag => (
+      <div class="tag-card">
+        <h2>
+          <a href={`/tags/${tag.name}/`} class="tag-link">
+            {tag.name}
+          </a>
+        </h2>
+        <p class="tag-count">{tag.count} 篇文章</p>
+        <div class="tag-posts">
+          {tag.posts.slice(0, 3).map(post => (
+            <a href={`/blog/${post.slug}/`} class="post-link">
+              <span class="post-title">{post.data.title}</span>
+              <span class="post-date">{post.data.pubDate.toLocaleDateString('zh-CN')}</span>
+            </a>
+          ))}
+        </div>
+        {tag.posts.length > 3 && (
+          <a href={`/tags/${tag.name}/`} class="view-more">
+            查看全部 {tag.count} 篇文章 →
+          </a>
+        )}
+      </div>
+    ))}
+  </div>
+
+  <style>
+    .page-header {
+      text-align: center;
+      margin-bottom: 3rem;
+      padding: 2rem 0;
+    }
+
+    .page-header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text-color);
+    }
+
+    .page-description {
+      font-size: 1.1rem;
+      color: var(--text-light);
+    }
+
+    .tag-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 4rem;
+      padding: 2rem;
+      background: var(--bg-secondary);
+      border-radius: var(--radius);
+    }
+
+    .tag-cloud-item {
+      background: var(--bg-color);
+      color: var(--text-color);
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      text-decoration: none;
+      border: 1px solid var(--border-color);
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .tag-cloud-item:hover {
+      background: var(--primary-color);
+      color: white;
+      border-color: var(--primary-color);
+      transform: translateY(-1px);
+    }
+
+    .tag-count {
+      font-size: 0.75em;
+      opacity: 0.7;
+    }
+
+    .tags-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 2rem;
+    }
+
+    .tag-card {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .tag-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+
+    .tag-card h2 {
+      margin-bottom: 0.5rem;
+    }
+
+    .tag-link {
+      color: var(--text-color);
+      text-decoration: none;
+      font-size: 1.5rem;
+    }
+
+    .tag-link:hover {
+      color: var(--primary-color);
+    }
+
+    .tag-count {
+      color: var(--text-light);
+      margin-bottom: 1rem;
+    }
+
+    .tag-posts {
+      margin-bottom: 1rem;
+    }
+
+    .post-link {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border-color);
+      text-decoration: none;
+      color: inherit;
+      transition: background-color 0.2s;
+    }
+
+    .post-link:hover {
+      background-color: var(--bg-secondary);
+      border-radius: 4px;
+      padding: 0.75rem;
+      margin: 0 -0.75rem;
+    }
+
+    .post-link:last-child {
+      border-bottom: none;
+    }
+
+    .post-title {
+      flex: 1;
+      font-weight: 500;
+      color: var(--text-color);
+    }
+
+    .post-date {
+      font-size: 0.875rem;
+      color: var(--text-light);
+      white-space: nowrap;
+    }
+
+    .view-more {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 500;
+      display: inline-block;
+      margin-top: 0.5rem;
+    }
+
+    .view-more:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      .tags-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .page-header h1 {
+        font-size: 2rem;
+      }
+
+      .tag-cloud {
+        gap: 0.5rem;
+        padding: 1rem;
+      }
+
+      .tag-cloud-item {
+        padding: 0.375rem 0.75rem;
+      }
+
+      .post-link {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+      }
+
+      .post-date {
+        align-self: flex-end;
+      }
+    }
+  </style>
+</Layout>

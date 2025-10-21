@@ -1,0 +1,188 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+
+// 获取所有文章并按分类分组
+const allPosts = await getCollection('blog', ({ data }) => !data.draft);
+
+const categories = {};
+allPosts.forEach(post => {
+  const category = post.data.category;
+  if (!categories[category]) {
+    categories[category] = [];
+  }
+  categories[category].push(post);
+});
+
+// 按文章数量排序分类
+const sortedCategories = Object.entries(categories)
+  .sort(([, a], [, b]) => b.length - a.length)
+  .map(([category, posts]) => ({
+    name: category,
+    count: posts.length,
+    posts: posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  }));
+---
+
+<Layout title="文章分类" description="按分类浏览所有博客文章">
+  <div class="page-header">
+    <h1>文章分类</h1>
+    <p class="page-description">
+      按分类浏览所有文章，共 {allPosts.length} 篇文章，{sortedCategories.length} 个分类
+    </p>
+  </div>
+
+  <div class="categories-grid">
+    {sortedCategories.map(category => (
+      <div class="category-card">
+        <h2>
+          <a href={`/categories/${category.name}/`} class="category-link">
+            {category.name}
+          </a>
+        </h2>
+        <p class="category-count">{category.count} 篇文章</p>
+        <div class="category-posts">
+          {category.posts.slice(0, 3).map(post => (
+            <a href={`/blog/${post.slug}/`} class="post-link">
+              <span class="post-title">{post.data.title}</span>
+              <span class="post-date">{post.data.pubDate.toLocaleDateString('zh-CN')}</span>
+            </a>
+          ))}
+        </div>
+        {category.posts.length > 3 && (
+          <a href={`/categories/${category.name}/`} class="view-more">
+            查看全部 {category.count} 篇文章 →
+          </a>
+        )}
+      </div>
+    ))}
+  </div>
+
+  <style>
+    .page-header {
+      text-align: center;
+      margin-bottom: 3rem;
+      padding: 2rem 0;
+    }
+
+    .page-header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: var(--text-color);
+    }
+
+    .page-description {
+      font-size: 1.1rem;
+      color: var(--text-light);
+    }
+
+    .categories-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 2rem;
+    }
+
+    .category-card {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .category-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+
+    .category-card h2 {
+      margin-bottom: 0.5rem;
+    }
+
+    .category-link {
+      color: var(--text-color);
+      text-decoration: none;
+      font-size: 1.5rem;
+    }
+
+    .category-link:hover {
+      color: var(--primary-color);
+    }
+
+    .category-count {
+      color: var(--text-light);
+      margin-bottom: 1rem;
+    }
+
+    .category-posts {
+      margin-bottom: 1rem;
+    }
+
+    .post-link {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border-color);
+      text-decoration: none;
+      color: inherit;
+      transition: background-color 0.2s;
+    }
+
+    .post-link:hover {
+      background-color: var(--bg-secondary);
+      border-radius: 4px;
+      padding: 0.75rem;
+      margin: 0 -0.75rem;
+    }
+
+    .post-link:last-child {
+      border-bottom: none;
+    }
+
+    .post-title {
+      flex: 1;
+      font-weight: 500;
+      color: var(--text-color);
+    }
+
+    .post-date {
+      font-size: 0.875rem;
+      color: var(--text-light);
+      white-space: nowrap;
+    }
+
+    .view-more {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 500;
+      display: inline-block;
+      margin-top: 0.5rem;
+    }
+
+    .view-more:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      .categories-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .page-header h1 {
+        font-size: 2rem;
+      }
+
+      .post-link {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+      }
+
+      .post-date {
+        align-self: flex-end;
+      }
+    }
+  </style>
+</Layout>
